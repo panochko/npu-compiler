@@ -1,0 +1,20 @@
+[package]
+name = "npu"
+version = "0.1.0"
+edition = "2021"
+description = "Tensor program compiler and cycle-accurate simulator for a custom AI accelerator (NPU)"
+license = "MIT"
+
+[lib]
+name = "npu"
+path = "src/lib.rs"
+
+[[bin]]
+name = "npu"
+path = "src/main.rs"
+
+[dependencies]
+
+[profile.release]
+opt-level = 3
+debug = false

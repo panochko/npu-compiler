@@ -1,0 +1,48 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  rust:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+      - name: Format
+        run: cargo fmt --check
+      - name: Clippy
+        run: cargo clippy --release --all-targets -- -D warnings
+      - name: Tests (unit + end-to-end, simulator vs CPU reference)
+        run: cargo test --release
+
+  pipeline:
+    # Сквозной прогон: обучение -> ONNX -> компилятор -> симулятор -> сверка с CPU.
+    # В CI используется офлайн-набор digits (без сети); настоящий MNIST — `make mnist` локально.
+    runs-on: ubuntu-latest
+    needs: rust
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install numpy onnx scikit-learn
+      - name: Pipeline on digits
+        run: tools/run_pipeline.sh digits
+      - name: Simulator must match the CPU reference bit-for-bit
+        run: grep -q "(bit-exact)" build/eval.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: results-digits
+          path: |
+            docs/results-digits.md
+            build/digits.s
